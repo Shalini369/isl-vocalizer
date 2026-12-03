@@ -1,5 +1,7 @@
 /* ==========================================================================
-   ISL Vocalizer — Local WebSocket Dual-Screen Controller & Display Engine
+   ISL Vocalizer — Dual-Screen Engine
+   Transports: Supabase Realtime (cross-network/Vercel) + Local WebSocket (LAN)
+               + BroadcastChannel/localStorage fallback
    ========================================================================== */
 (function () {
   const PRE_START_DELAY_MS = 5000;
@@ -57,6 +59,8 @@
   const ctrlStepProgress = document.getElementById("ctrlStepProgress");
 
   // Runtime State
+  const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const roomName = getRoomFromUrl();
   let currentMode = getModeFromUrl();
   let runToken = 0;
   let isPlaying = false;
@@ -68,56 +72,125 @@
   let preferredVoice = null;
   let audioUnlocked = false;
 
-  // WebSocket State
+  let currentDisplayStatus = {
+    status: "idle",
+    label: "Display Idle (Blank)",
+    currentItem: "—",
+    index: 0,
+    total: SEQUENCE.length,
+  };
+
+  // Transport States
   let ws = null;
   let wsPort = DEFAULT_WS_PORT;
+  let wsState = "disabled"; // disabled | connecting | connected | reconnecting
   let activeWsUrl = buildWsUrl(DEFAULT_WS_PORT);
   let lanWsUrl = "";
   let reconnectDelayMs = 1000;
   let reconnectTimerId = null;
   let pingIntervalId = null;
+  let wsDisplayCount = 0;
 
-  // Same-browser fallback (useful when opened statically without a local WS server)
-  const channel =
+  let supabaseClient = null;
+  let sbChannel = null;
+  let sbState = "connecting"; // connecting | connected | error
+  let sbDisplayCount = 0;
+
+  // Cross-tab fallback
+  const bcChannel =
     "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
-  const seenFallbackIds = new Set();
+  const seenMsgIds = new Set();
 
-  /**
-   * Read ?mode=display or ?mode=controller from URL (defaults to display).
-   */
   function getModeFromUrl() {
     const params = new URLSearchParams(window.location.search);
     return params.get("mode") === "controller" ? "controller" : "display";
   }
 
-  /**
-   * Construct ws:// or wss:// URL matching the host the page was loaded from.
-   */
+  function getRoomFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const room = (params.get("room") || "default").replace(/[^a-zA-Z0-9_-]/g, "");
+    return `isl-vocalizer-${room || "default"}`;
+  }
+
+  function newMsgId() {
+    return `${clientId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function markMessageSeen(msgId) {
+    if (!msgId) return true;
+    if (seenMsgIds.has(msgId)) return false;
+    seenMsgIds.add(msgId);
+    if (seenMsgIds.size > 150) {
+      const oldest = seenMsgIds.values().next().value;
+      seenMsgIds.delete(oldest);
+    }
+    return true;
+  }
+
   function buildWsUrl(port) {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.hostname || "localhost";
     return `${protocol}//${host}:${port}`;
   }
 
+  function updateDisplayCountBadge() {
+    const count = Math.max(sbDisplayCount, wsDisplayCount);
+    ctrlClientsBadge.textContent = `Displays: ${count}`;
+  }
+
+  function updateConnectionBadges() {
+    const shownWsUrl =
+      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+        ? lanWsUrl || activeWsUrl
+        : activeWsUrl;
+
+    const sbReady = sbState === "connected";
+    const wsReady = wsState === "connected";
+
+    if (sbReady && wsReady) {
+      displayWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      displayWsText.textContent = "Synced (Realtime + WS)";
+      ctrlWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      ctrlWsText.textContent = "Realtime + WS";
+      ctrlWsUrlLabel.textContent = `${shownWsUrl} • Supabase`;
+    } else if (sbReady) {
+      displayWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      displayWsText.textContent = "Supabase Realtime Connected";
+      ctrlWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      ctrlWsText.textContent = "Realtime Connected";
+      ctrlWsUrlLabel.textContent = `Supabase • ${roomName}`;
+    } else if (wsReady) {
+      displayWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      displayWsText.textContent = `WS Connected (${shownWsUrl})`;
+      ctrlWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      ctrlWsText.textContent = "WS Connected";
+      ctrlWsUrlLabel.textContent = shownWsUrl;
+    } else if (wsState === "reconnecting") {
+      displayWsDot.className = "w-2 h-2 rounded-full bg-rose-400 animate-ping";
+      displayWsText.textContent = "Reconnecting...";
+      ctrlWsDot.className = "w-2 h-2 rounded-full bg-rose-400 animate-ping";
+      ctrlWsText.textContent = "Reconnecting...";
+      ctrlWsUrlLabel.textContent = shownWsUrl;
+    } else {
+      displayWsDot.className = "w-2 h-2 rounded-full bg-amber-400";
+      displayWsText.textContent = "Connecting...";
+      ctrlWsDot.className = "w-2 h-2 rounded-full bg-amber-400";
+      ctrlWsText.textContent = "Connecting...";
+      ctrlWsUrlLabel.textContent = `Supabase • ${roomName}`;
+    }
+  }
+
   /**
-   * Fetch LAN IPv4 info & QR code SVG from the Express server when running locally.
+   * Check if local Express server is running; if so, enable local WS + QR code.
    */
-  async function loadNetworkInfo() {
+  async function initLocalServerAndWebSocket() {
     try {
       const res = await fetch("/api/network-info", { cache: "no-store" });
       if (!res.ok) return;
       const info = await res.json();
 
-      if (info.wsPort) {
-        wsPort = info.wsPort;
-      }
-      if (info.wsUrl) {
-        lanWsUrl = info.wsUrl;
-      }
-
-      updateConnectionBadges(
-        ws && ws.readyState === WebSocket.OPEN ? "connected" : "connecting"
-      );
+      if (info.wsPort) wsPort = info.wsPort;
+      if (info.wsUrl) lanWsUrl = info.wsUrl;
 
       if (info.controllerQrSvg && qrSvgContainer) {
         qrSvgContainer.innerHTML = info.controllerQrSvg;
@@ -125,63 +198,13 @@
         qrWsText.textContent = `WebSocket: ${info.wsUrl || activeWsUrl}`;
         toggleQrBtn.classList.remove("hidden");
       }
+
+      connectWebSocket();
     } catch {
-      // Running as static site (e.g., Vercel) without /api/network-info
+      // Running statically (e.g., Vercel) — Supabase Realtime handles remote sync
     }
   }
 
-  /**
-   * Load the clearest English voice available in the browser.
-   */
-  function loadVoices() {
-    if (!("speechSynthesis" in window)) return;
-    const voices = window.speechSynthesis.getVoices();
-    if (voices.length > 0) {
-      preferredVoice =
-        voices.find((v) => v.lang.includes("en-IN")) ||
-        voices.find((v) => v.lang.includes("en-US") && v.name.includes("Google")) ||
-        voices.find((v) => v.lang.startsWith("en")) ||
-        voices[0];
-    }
-  }
-
-  if ("speechSynthesis" in window) {
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-  }
-
-  /**
-   * Update WebSocket connection status badges on both Display and Controller.
-   */
-  function updateConnectionBadges(state) {
-    const shownUrl =
-      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-        ? lanWsUrl || activeWsUrl
-        : activeWsUrl;
-
-    ctrlWsUrlLabel.textContent = shownUrl;
-
-    if (state === "connected") {
-      displayWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
-      displayWsText.textContent = `WS Connected (${shownUrl})`;
-      ctrlWsDot.className = "w-2 h-2 rounded-full bg-emerald-400";
-      ctrlWsText.textContent = "Connected";
-    } else if (state === "reconnecting") {
-      displayWsDot.className = "w-2 h-2 rounded-full bg-rose-400 animate-ping";
-      displayWsText.textContent = "Reconnecting WS...";
-      ctrlWsDot.className = "w-2 h-2 rounded-full bg-rose-400 animate-ping";
-      ctrlWsText.textContent = "Reconnecting...";
-    } else {
-      displayWsDot.className = "w-2 h-2 rounded-full bg-amber-400";
-      displayWsText.textContent = `Connecting (${shownUrl})...`;
-      ctrlWsDot.className = "w-2 h-2 rounded-full bg-amber-400";
-      ctrlWsText.textContent = "Connecting...";
-    }
-  }
-
-  /**
-   * Connect to the local WebSocket server with automatic reconnection.
-   */
   function connectWebSocket() {
     if (reconnectTimerId) {
       clearTimeout(reconnectTimerId);
@@ -189,18 +212,22 @@
     }
 
     activeWsUrl = buildWsUrl(wsPort);
-    updateConnectionBadges("connecting");
+    wsState = "connecting";
+    updateConnectionBadges();
 
     try {
       ws = new WebSocket(activeWsUrl);
     } catch {
+      wsState = "reconnecting";
+      updateConnectionBadges();
       scheduleReconnect();
       return;
     }
 
     ws.onopen = () => {
       reconnectDelayMs = 1000;
-      updateConnectionBadges("connected");
+      wsState = "connected";
+      updateConnectionBadges();
       sendWsMessage({ type: "REGISTER", role: currentMode });
 
       if (pingIntervalId) clearInterval(pingIntervalId);
@@ -216,11 +243,11 @@
       } catch {
         return;
       }
-      handleServerMessage(msg);
+      handleIncomingMessage(msg);
     };
 
     ws.onerror = () => {
-      // onclose will trigger automatic reconnection
+      // onclose handles reconnection
     };
 
     ws.onclose = () => {
@@ -228,7 +255,10 @@
         clearInterval(pingIntervalId);
         pingIntervalId = null;
       }
-      updateConnectionBadges("reconnecting");
+      wsDisplayCount = 0;
+      updateDisplayCountBadge();
+      wsState = "reconnecting";
+      updateConnectionBadges();
       scheduleReconnect();
     };
   }
@@ -251,67 +281,156 @@
   }
 
   /**
-   * Send fallback sync message over BroadcastChannel + localStorage.
+   * Initialize Supabase Realtime channel with Broadcast + Presence.
    */
-  function sendFallbackSync(type, payload = {}) {
-    const msg = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      type,
+  async function initSupabaseRealtime() {
+    if (typeof window.createSupabaseClient !== "function") {
+      sbState = "error";
+      updateConnectionBadges();
+      return;
+    }
+
+    try {
+      supabaseClient = await window.createSupabaseClient();
+      if (!supabaseClient) {
+        sbState = "error";
+        updateConnectionBadges();
+        return;
+      }
+
+      sbChannel = supabaseClient.channel(roomName, {
+        config: {
+          broadcast: { self: false },
+          presence: { key: clientId },
+        },
+      });
+
+      sbChannel
+        .on("broadcast", { event: "control" }, ({ payload }) => {
+          handleIncomingMessage(payload);
+        })
+        .on("presence", { event: "sync" }, () => {
+          const presenceState = sbChannel.presenceState();
+          const allClients = Object.values(presenceState).flat();
+          sbDisplayCount = allClients.filter((c) => c.role === "display").length;
+          updateDisplayCountBadge();
+        });
+
+      sbChannel.subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          sbState = "connected";
+          updateConnectionBadges();
+          await sbChannel.track({ role: currentMode, clientId });
+          if (currentMode === "controller") {
+            sendRealtimeMessage({ type: "REQUEST_STATE", msgId: newMsgId() });
+          }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          sbState = "error";
+          updateConnectionBadges();
+        }
+      });
+    } catch (err) {
+      console.warn("Supabase Realtime init failed:", err);
+      sbState = "error";
+      updateConnectionBadges();
+    }
+  }
+
+  function sendRealtimeMessage(payload) {
+    if (!sbChannel || sbState !== "connected") return false;
+    sbChannel.send({
+      type: "broadcast",
+      event: "control",
       payload,
-    };
-    if (channel) {
+    });
+    return true;
+  }
+
+  function sendFallbackSync(payload) {
+    if (bcChannel) {
       try {
-        channel.postMessage(msg);
+        bcChannel.postMessage(payload);
       } catch {
         // ignore
       }
     }
     try {
-      localStorage.setItem(STORAGE_MSG_KEY, JSON.stringify(msg));
+      localStorage.setItem(STORAGE_MSG_KEY, JSON.stringify(payload));
     } catch {
       // ignore
     }
   }
 
-  function handleFallbackMessage(msg) {
-    if (!msg || !msg.id || seenFallbackIds.has(msg.id)) return;
-    seenFallbackIds.add(msg.id);
-    if (seenFallbackIds.size > 100) {
-      const oldest = seenFallbackIds.values().next().value;
-      seenFallbackIds.delete(oldest);
+  /**
+   * Dispatch a control/status message across all available transports.
+   */
+  function broadcastControl(type, extra = {}) {
+    const payload = {
+      type,
+      msgId: newMsgId(),
+      timestamp: Date.now(),
+      ...extra,
+    };
+    const sentSb = sendRealtimeMessage(payload);
+    const sentWs = sendWsMessage(payload);
+    sendFallbackSync(payload);
+    return sentSb || sentWs;
+  }
+
+  /**
+   * Handle messages arriving from Supabase Realtime, local WS, or BroadcastChannel.
+   */
+  function handleIncomingMessage(msg) {
+    if (!msg || typeof msg.type !== "string") return;
+
+    if (msg.type === "WELCOME") {
+      if (msg.clients) {
+        wsDisplayCount = msg.clients.displays ?? 0;
+        updateDisplayCountBadge();
+      }
+      if (currentMode === "controller" && msg.state) {
+        updateControllerStatusUI(msg.state);
+      }
+      return;
     }
+
+    if (msg.type === "CLIENTS") {
+      wsDisplayCount = msg.displays ?? 0;
+      updateDisplayCountBadge();
+      return;
+    }
+
+    if (!markMessageSeen(msg.msgId)) return;
 
     if (msg.type === "START" && currentMode === "display") {
       startDisplaySequence();
     } else if (msg.type === "STOP" && currentMode === "display") {
       stopDisplaySequence(true);
+    } else if (msg.type === "REQUEST_STATE" && currentMode === "display") {
+      broadcastControl("STATUS", currentDisplayStatus);
     } else if (msg.type === "STATUS" && currentMode === "controller") {
-      updateControllerStatusUI(msg.payload);
+      updateControllerStatusUI(msg);
     }
   }
 
   /**
-   * Handle messages received from the WebSocket server.
+   * Load clearest English voice in browser.
    */
-  function handleServerMessage(msg) {
-    if (!msg || typeof msg.type !== "string") return;
-
-    if (msg.type === "WELCOME") {
-      if (msg.clients) {
-        ctrlClientsBadge.textContent = `Displays: ${msg.clients.displays ?? 0}`;
-      }
-      if (currentMode === "controller" && msg.state) {
-        updateControllerStatusUI(msg.state);
-      }
-    } else if (msg.type === "CLIENTS") {
-      ctrlClientsBadge.textContent = `Displays: ${msg.displays ?? 0}`;
-    } else if (msg.type === "START" && currentMode === "display") {
-      startDisplaySequence();
-    } else if (msg.type === "STOP" && currentMode === "display") {
-      stopDisplaySequence(true);
-    } else if (msg.type === "STATUS" && currentMode === "controller") {
-      updateControllerStatusUI(msg);
+  function loadVoices() {
+    if (!("speechSynthesis" in window)) return;
+    const voices = window.speechSynthesis.getVoices();
+    if (voices.length > 0) {
+      preferredVoice =
+        voices.find((v) => v.lang.includes("en-IN")) ||
+        voices.find((v) => v.lang.includes("en-US") && v.name.includes("Google")) ||
+        voices.find((v) => v.lang.startsWith("en")) ||
+        voices[0];
     }
+  }
+
+  if ("speechSynthesis" in window) {
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
   }
 
   /**
@@ -355,14 +474,17 @@
       switchDisplayBtn.removeAttribute("aria-current");
       document.title = "ISL Vocalizer | Controller";
       stopDisplaySequence(false);
+      if (sbChannel && sbState === "connected") {
+        sendRealtimeMessage({ type: "REQUEST_STATE", msgId: newMsgId() });
+      }
     }
 
     sendWsMessage({ type: "REGISTER", role: currentMode });
+    if (sbChannel && sbState === "connected") {
+      sbChannel.track({ role: currentMode, clientId });
+    }
   }
 
-  /**
-   * Clear all active Display timers.
-   */
   function clearAllTimers() {
     if (preStartTimeoutId) {
       clearTimeout(preStartTimeoutId);
@@ -382,25 +504,17 @@
     }
   }
 
-  /**
-   * Publish Display status to server (and local fallback).
-   */
   function publishStatus(status, label, currentItem, index) {
-    const payload = {
-      type: "STATUS",
+    currentDisplayStatus = {
       status,
       label,
       currentItem,
       index,
       total: SEQUENCE.length,
     };
-    sendWsMessage(payload);
-    sendFallbackSync("STATUS", payload);
+    broadcastControl("STATUS", currentDisplayStatus);
   }
 
-  /**
-   * Unlock browser speech synthesis on the Display device.
-   */
   function unlockAudio() {
     if (!("speechSynthesis" in window)) {
       enableAudioText.textContent = "Speech Unsupported";
@@ -420,7 +534,7 @@
   }
 
   /**
-   * Begin the 5-second pre-start delay (box remains blank), then play sequence.
+   * Wait 5000ms while keeping Display box completely blank, then start sequence.
    */
   function startDisplaySequence() {
     stopDisplaySequence(false);
@@ -429,7 +543,6 @@
     const activeRun = runToken;
     isPlaying = true;
 
-    // Keep Display box completely blank during 5000ms pre-start delay
     let remainingSec = Math.ceil(PRE_START_DELAY_MS / 1000);
     publishStatus("prestart", `Waiting ${remainingSec}s...`, "Pre-start delay", 0);
 
@@ -457,7 +570,7 @@
   }
 
   /**
-   * Immediately cancel speech, clear all timers, and reset Display box to blank.
+   * Cancel speech, clear all timers, and reset Display box back to completely blank.
    */
   function stopDisplaySequence(broadcast = true) {
     runToken += 1;
@@ -479,9 +592,6 @@
     }
   }
 
-  /**
-   * Display item, speak via Web Speech API, wait for utterance.onend, then wait gap.
-   */
   function playStep(index, activeRun) {
     if (!isPlaying || activeRun !== runToken) return;
 
@@ -544,9 +654,6 @@
     });
   }
 
-  /**
-   * Speak a word, phrase, or single letter and invoke onEnd only after utterance.onend.
-   */
   function speakItem(item, activeRun, onEnd) {
     mainCardWrapper.classList.add("speaking-active");
 
@@ -604,9 +711,6 @@
     }
   }
 
-  /**
-   * Update Controller screen live status UI.
-   */
   function updateControllerStatusUI(state) {
     if (!state) return;
     const { status, label, currentItem, index, total } = state;
@@ -628,14 +732,14 @@
     }
   }
 
-  // Fallback listeners (cross-tab without WS)
-  if (channel) {
-    channel.onmessage = (event) => handleFallbackMessage(event.data);
+  // Fallback listeners (cross-tab on same browser)
+  if (bcChannel) {
+    bcChannel.onmessage = (event) => handleIncomingMessage(event.data);
   }
   window.addEventListener("storage", (event) => {
     if (event.key !== STORAGE_MSG_KEY || !event.newValue) return;
     try {
-      handleFallbackMessage(JSON.parse(event.newValue));
+      handleIncomingMessage(JSON.parse(event.newValue));
     } catch {
       // ignore
     }
@@ -649,11 +753,10 @@
 
   // Controller Event Listeners
   ctrlStartBtn.addEventListener("click", () => {
-    const sentViaWs = sendWsMessage({ type: "START" });
-    sendFallbackSync("START");
+    broadcastControl("START");
     updateControllerStatusUI({
       status: "prestart",
-      label: sentViaWs ? "Sent START (Waiting 5s...)" : "Waiting 5s...",
+      label: "Waiting 5s...",
       currentItem: "Pre-start delay",
       index: 0,
       total: SEQUENCE.length,
@@ -661,8 +764,7 @@
   });
 
   ctrlStopBtn.addEventListener("click", () => {
-    sendWsMessage({ type: "STOP" });
-    sendFallbackSync("STOP");
+    broadcastControl("STOP");
     updateControllerStatusUI({
       status: "idle",
       label: "Display Idle (Blank)",
@@ -689,6 +791,7 @@
 
   // Initialize
   applyMode(currentMode, false);
-  loadNetworkInfo();
-  connectWebSocket();
+  updateConnectionBadges();
+  initSupabaseRealtime();
+  initLocalServerAndWebSocket();
 })();

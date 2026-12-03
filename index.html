@@ -112,7 +112,7 @@
           class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/80 border border-slate-800 text-xs font-mono text-slate-300"
         >
           <span id="displayWsDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-          <span id="displayWsText">Connecting WS...</span>
+          <span id="displayWsText">Connecting...</span>
         </div>
 
         <button
@@ -208,7 +208,7 @@
             </div>
 
             <div class="flex items-center justify-between text-xs font-mono text-slate-400">
-              <span id="ctrlWsUrlLabel" class="truncate">ws://—:8080</span>
+              <span id="ctrlWsUrlLabel" class="truncate">Connecting...</span>
               <span id="ctrlStepProgress">0 / 12</span>
             </div>
           </div>
@@ -224,6 +224,8 @@
     Team <span class="text-slate-200 font-medium">Sign Language to Vocalizer</span> &bull; HITAM (Hyderabad Institute of Technology and Management)
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="./utils/supabase/client.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

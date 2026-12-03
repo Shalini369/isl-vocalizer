@@ -1,9 +1,36 @@
+const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
 const express = require("express");
 const { WebSocketServer, WebSocket } = require("ws");
 const QRCode = require("qrcode");
+
+/**
+ * Load key=value pairs from .env.local into process.env if not already set.
+ */
+function loadEnvLocal() {
+  const envPath = path.join(__dirname, ".env.local");
+  if (!fs.existsSync(envPath)) return;
+  try {
+    const content = fs.readFileSync(envPath, "utf8");
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eqIdx = line.indexOf("=");
+      if (eqIdx === -1) continue;
+      const key = line.slice(0, eqIdx).trim();
+      const value = line.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, "");
+      if (key && !(key in process.env)) {
+        process.env[key] = value;
+      }
+    }
+  } catch (err) {
+    console.warn("Could not read .env.local:", err.message);
+  }
+}
+
+loadEnvLocal();
 
 const HOST = "0.0.0.0";
 const HTTP_PORT = Number(process.env.PORT) || 3000;
@@ -15,6 +42,7 @@ const BLOCKED_PREFIXES = [
   "/package-lock.json",
   "/node_modules",
   "/.git",
+  "/.env",
 ];
 
 /**
@@ -47,13 +75,21 @@ function getLanAddresses() {
 
 const app = express();
 
-// Prevent exposing server/package/git files over HTTP
+// Prevent exposing server/package/env/git files over HTTP
 app.use((req, res, next) => {
   const reqPath = req.path.toLowerCase();
-  if (BLOCKED_PREFIXES.some((prefix) => reqPath === prefix || reqPath.startsWith(`${prefix}/`))) {
+  if (BLOCKED_PREFIXES.some((prefix) => reqPath === prefix || reqPath.startsWith(`${prefix}/`) || reqPath.startsWith("/.env"))) {
     return res.status(404).sendFile(path.join(__dirname, "404.html"));
   }
   return next();
+});
+
+// Expose public Supabase URL + publishable key loaded from .env.local
+app.get("/api/supabase-config", (req, res) => {
+  res.json({
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+    publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "",
+  });
 });
 
 // Expose LAN IPv4, WebSocket URL, and QR SVG for the UI
@@ -174,7 +210,7 @@ wss.on("connection", (ws) => {
       }
     } else if (msg.type === "START") {
       broadcast(
-        { type: "START", timestamp: Date.now() },
+        { type: "START", msgId: msg.msgId, timestamp: Date.now() },
         (client) => client.role === "display" || client.role === "unknown"
       );
     } else if (msg.type === "STOP") {
@@ -187,13 +223,14 @@ wss.on("connection", (ws) => {
         total: 12,
       };
       broadcast(
-        { type: "STOP", timestamp: Date.now() },
+        { type: "STOP", msgId: msg.msgId, timestamp: Date.now() },
         (client) => client.role === "display" || client.role === "unknown"
       );
       broadcast(lastDisplayState, (client) => client.role === "controller");
     } else if (msg.type === "STATUS") {
       lastDisplayState = {
         type: "STATUS",
+        msgId: msg.msgId,
         status: msg.status || "idle",
         label: msg.label || "Display Idle (Blank)",
         currentItem: msg.currentItem || "—",
