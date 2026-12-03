@@ -1,0 +1,122 @@
+/* ==========================================================================
+   ISL Vocalizer — Custom Styles & Animations
+   ========================================================================== */
+
+body {
+  background-color: #070b14;
+  background-image:
+    radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
+    radial-gradient(at 85% 85%, rgba(99, 102, 241, 0.14) 0px, transparent 50%);
+  color: #f8fafc;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated Gradient Border Card */
+.uiverse-card-wrapper {
+  position: relative;
+  border-radius: 1.5rem;
+  padding: 2px;
+  background: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.35),
+    rgba(99, 102, 241, 0.15),
+    rgba(16, 185, 129, 0.35)
+  );
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.7),
+    0 0 40px rgba(56, 189, 248, 0.12);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
+}
+
+.uiverse-card-wrapper:hover {
+  box-shadow:
+    0 25px 60px -12px rgba(0, 0, 0, 0.8),
+    0 0 55px rgba(56, 189, 248, 0.22);
+}
+
+.uiverse-card-wrapper.speaking-active {
+  background: linear-gradient(135deg, #38bdf8, #818cf8, #34d399, #38bdf8);
+  background-size: 300% 300%;
+  animation: gradientShift 3s ease infinite;
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.uiverse-card-inner {
+  background: rgba(13, 19, 34, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-radius: calc(1.5rem - 2px);
+}
+
+/* Word Pop-in Animation */
+@keyframes wordPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+    filter: blur(4px);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.03);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.word-token {
+  display: inline-block;
+  animation: wordPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: all 0.3s ease;
+}
+
+.word-token.active-word {
+  color: #38bdf8;
+  text-shadow: 0 0 24px rgba(56, 189, 248, 0.65);
+  transform: scale(1.06);
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.word-token.spoken-word {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Accessible focus ring */
+:where(a:any-link, button):focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .uiverse-card-wrapper.speaking-active {
+    animation: none;
+  }
+  .word-token {
+    animation: none;
+    transition: none;
+  }
+  .animate-ping {
+    animation: none;
+  }
+}

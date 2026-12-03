@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISL Vocalizer | Sign Language to Speech</title>
+  <meta name="description" content="Real-time Indian Sign Language gesture translation to synchronized visual text and natural voice synthesis by Team Sign Language to Vocalizer, HITAM." />
+  <meta name="theme-color" content="#070b14" />
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./site.webmanifest" />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="flex flex-col items-center justify-between p-4 sm:p-8 selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Header / Brand Badge -->
+  <header class="w-full max-w-4xl flex flex-col items-center text-center mt-2 sm:mt-6">
+    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/10 border border-sky-400/25 text-sky-300 text-xs font-medium tracking-wide uppercase mb-4 shadow-sm">
+      <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping" aria-hidden="true"></span>
+      <span>Assistive Sign-to-Speech Interface</span>
+    </div>
+
+    <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight bg-gradient-to-r from-white via-sky-200 to-indigo-300 bg-clip-text text-transparent drop-shadow-sm">
+      ISL Vocalizer
+    </h1>
+    <p class="mt-3 text-slate-400 text-sm sm:text-base max-w-xl">
+      Real-time Indian Sign Language gesture translation to synchronized visual text and natural voice synthesis.
+    </p>
+  </header>
+
+  <!-- Central Display Card -->
+  <main class="w-full max-w-3xl my-8">
+    <section aria-labelledby="boxHeading" id="mainCardWrapper" class="uiverse-card-wrapper">
+      <div class="uiverse-card-inner p-6 sm:p-10 flex flex-col justify-between min-h-[340px]">
+
+        <!-- Card Header: Only "Signs Identified" -->
+        <div class="pb-5 border-b border-slate-800/80 flex items-center justify-center sm:justify-start">
+          <h2 id="boxHeading" class="text-lg sm:text-xl font-semibold tracking-tight text-slate-100">
+            Signs Identified
+          </h2>
+        </div>
+
+        <!-- Central Word-by-Word Output Stage -->
+        <div class="my-8 flex-1 flex flex-col items-center justify-center text-center relative">
+          <!-- Placeholder Hint before first word -->
+          <div id="placeholderHint" class="flex flex-col items-center gap-3 text-slate-400 transition-opacity duration-300">
+            <div class="w-12 h-12 rounded-2xl bg-slate-800/70 border border-slate-700/60 flex items-center justify-center text-sky-400">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+              </svg>
+            </div>
+            <p class="text-sm sm:text-base font-medium text-slate-400">
+              Waiting for identified signs...
+            </p>
+          </div>
+
+          <!-- Dynamic Words Container -->
+          <div id="wordContainer" aria-live="polite" aria-atomic="false" class="hidden flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 text-2xl sm:text-4xl font-bold tracking-tight leading-relaxed">
+            <!-- Words are injected sequentially -->
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="pt-4 border-t border-slate-800/80">
+          <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+            <span id="progressLabel">Word 0 of 10</span>
+            <span id="statusLabel" class="text-sky-400">Initializing</span>
+          </div>
+          <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+            <div id="progressBar" class="h-full w-0 bg-gradient-to-r from-sky-400 via-indigo-400 to-emerald-400 transition-all duration-500 ease-out rounded-full"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Browser Autoplay Notice Banner -->
+    <div id="browserNotice" role="status" class="hidden mt-5 max-w-xl mx-auto p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm text-center">
+      Your browser muted automatic speech playback. Click anywhere on the page to enable audio and replay.
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="w-full max-w-4xl text-center text-xs text-slate-400 pb-2">
+    Team <span class="text-slate-200 font-medium">Sign Language to Vocalizer</span> &bull; HITAM (Hyderabad Institute of Technology and Management)
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

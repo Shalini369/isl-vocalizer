@@ -1,0 +1,16 @@
+{
+  "name": "ISL Vocalizer",
+  "short_name": "ISL Vocalizer",
+  "description": "Real-time Indian Sign Language gesture translation to synchronized visual text and natural voice synthesis.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
