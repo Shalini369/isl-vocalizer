@@ -5,7 +5,7 @@ Real-time Indian Sign Language (ISL) gesture translation interface with synchron
 ## Features
 
 - **Automatic Word-by-Word Display**: Sequentially displays identified sign words inside the **Signs Identified** card with a 2.0-second interval between words.
-- **Voice Synthesis**: Uses the Web Speech API (`window.speechSynthesis`) to vocalize each word as it appears, with automatic English voice selection and graceful fallback if autoplay audio is blocked by the browser.
+- **Voice Synthesis**: Uses the Web Speech API (`window.speechSynthesis`) to vocalize each word as it appears (including letter-by-letter spelling for `HITAM`), with automatic English voice selection and graceful fallback if autoplay audio is blocked by the browser.
 - **Responsive Accessible UI**: Dark glassmorphic design with Tailwind CSS, ARIA live announcements, and `prefers-reduced-motion` support.
 
 ## Project Structure
