@@ -1,59 +1,39 @@
 # ISL Vocalizer
 
-Dual-screen Indian Sign Language (ISL) gesture translation interface with synchronized word-by-word visual text and browser speech synthesis, built by **Team Sign Language to Vocalizer (HITAM)**.
+Dual-screen Indian Sign Language (ISL) gesture translation web application with a dark glassmorphic UI, local WebSocket synchronization across devices on the same Wi-Fi/hotspot, and Web Speech API vocalization, built by **Team Sign Language to Vocalizer (HITAM)**.
 
-## Dual-Screen Mode
+## Features
 
-Open the app in two browser windows/tabs on the same device:
+- **Local WebSocket + HTTP Server (`server.js`)**: Express serves the frontend on port `3000` and `ws` runs the WebSocket server on port `8080`, bound to `0.0.0.0`. Startup prints all LAN IPv4 URLs and a scannable terminal QR code for your phone.
+- **Display Screen (`?mode=display`)**:
+  - Remains completely blank until a `START` command arrives over WebSocket.
+  - Prominent **Enable Audio** button to unlock browser speech synthesis (`window.speechSynthesis`).
+  - Waits **5 seconds (`5000ms`)** before displaying and speaking:
+    - `"Hi,"` → 2s gap
+    - `"We are team"` (combined phrase) → 2s gap
+    - `"Sign"` → 2s gap
+    - `"Language"` → 2s gap
+    - `"to"` → 2s gap
+    - `"Vocalizer"` → 2s gap
+    - `"from"` → 2s gap
+    - `"H"`, `"I"`, `"T"`, `"A"`, `"M"` (spelled letter-by-letter with a 1s gap between letters)
+- **Controller Screen (`?mode=controller`)**:
+  - Mobile-friendly tactile 3D neon **START** and **STOP** buttons.
+  - Real-time WebSocket status badge (`ws://<LAN-IP>:8080`) and live step indicator (`Waiting 5s...`, `Speaking: We are team`, `Spelling: T`, etc.).
+  - **STOP** immediately cancels `window.speechSynthesis`, clears all timers, and resets the Display box to blank.
 
-1. **Display Screen (`?mode=display`, default)**: Shows the **Signs Identified** glassmorphic display box (completely blank until started). Includes a one-click **Enable Audio** button for browser autoplay policies and speaks each word via `window.speechSynthesis` (reading `HITAM` letter by letter) with a strict 2.0-second gap between words.
-2. **Controller Screen (`?mode=controller`)**: Remote-control dashboard with tactile 3D **START** and **STOP** buttons plus a live status indicator showing the active word playing on the Display screen.
-3. **Real-Time Sync**: Uses the browser `BroadcastChannel` API with a `localStorage` `storage` event fallback for zero-backend synchronization across windows.
+## Run Locally (Two Devices on Same Wi-Fi / Hotspot)
 
-## Project Structure
-
-```text
-.
-├── index.html          # Dual-screen application entry point
-├── isl_vocalizer.html  # Mirror entry point
-├── styles.css          # Dark glassmorphic styles & 3D neon buttons
-├── app.js              # Dual-screen sync, timing & Web Speech API engine
-├── 404.html            # Custom 404 fallback page
-├── favicon.svg         # Site icon
-├── site.webmanifest    # Web app manifest
-├── robots.txt          # Search engine crawler policy
-├── vercel.json         # Vercel static hosting configuration
-├── .gitignore          # Git ignore rules
-└── README.md           # Project documentation
-```
-
-## Run Locally
-
-Serve the directory with any static HTTP server:
-
-```bash
-python -m http.server 8080
-```
-
-- Display: [http://localhost:8080/?mode=display](http://localhost:8080/?mode=display)
-- Controller: [http://localhost:8080/?mode=controller](http://localhost:8080/?mode=controller)
-
-## Deployment
-
-### GitHub
-
-```bash
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git push -u origin main
-```
-
-### Vercel
-
-Deploy using the Vercel CLI or by importing the GitHub repository in the Vercel Dashboard:
-
-```bash
-npx vercel --prod
-```
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Start the server:
+   ```bash
+   npm start
+   ```
+3. On your **laptop**, open the printed Display URL (`http://<LAN-IP>:3000/?mode=display`) and click **Enable Audio**.
+4. On your **phone** (on the same Wi-Fi/hotspot), scan the terminal QR code or open `http://<LAN-IP>:3000/?mode=controller`.
 
 ---
 

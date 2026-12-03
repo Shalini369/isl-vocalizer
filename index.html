@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ISL Vocalizer | Dual-Screen Sign Language to Speech</title>
-  <meta name="description" content="Dual-screen Indian Sign Language gesture translation to synchronized visual text and voice synthesis by Team Sign Language to Vocalizer, HITAM." />
+  <meta name="description" content="Dual-screen Indian Sign Language gesture translation to synchronized visual text and voice synthesis over local WebSockets." />
   <meta name="theme-color" content="#070b14" />
 
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -79,7 +79,7 @@
             </h2>
           </div>
 
-          <!-- Output Stage (Completely Blank until START signal is received) -->
+          <!-- Output Stage (Completely Blank until START + 5s pre-start completes) -->
           <div class="my-8 flex-1 flex flex-col items-center justify-center text-center">
             <div
               id="wordContainer"
@@ -87,25 +87,54 @@
               aria-atomic="false"
               class="hidden flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 text-2xl sm:text-4xl font-bold tracking-tight leading-relaxed"
             >
-              <!-- Words injected sequentially on START -->
+              <!-- Words, phrases, and HITAM letters injected sequentially -->
             </div>
           </div>
 
         </div>
       </div>
 
-      <!-- Subtle One-Click Enable Audio Control (Satisfies Browser Autoplay Policy) -->
+      <!-- Display Audio Unlock + WebSocket Connection Badge -->
       <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button
           id="enableAudioBtn"
           type="button"
-          class="uiverse-audio-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-sky-200 inline-flex items-center gap-2 cursor-pointer"
+          class="uiverse-audio-btn px-5 py-2.5 rounded-full text-sm font-semibold text-sky-100 inline-flex items-center gap-2.5 cursor-pointer"
         >
-          <svg id="audioIcon" class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
           </svg>
           <span id="enableAudioText">Enable Audio</span>
         </button>
+
+        <div
+          id="displayWsBadge"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/80 border border-slate-800 text-xs font-mono text-slate-300"
+        >
+          <span id="displayWsDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="displayWsText">Connecting WS...</span>
+        </div>
+
+        <button
+          id="toggleQrBtn"
+          type="button"
+          class="hidden px-3.5 py-2 rounded-full bg-slate-900/80 border border-slate-700/80 hover:border-sky-400/50 text-xs font-medium text-slate-300 hover:text-sky-200 transition-colors cursor-pointer"
+        >
+          Phone QR
+        </button>
+      </div>
+
+      <!-- Optional Pop-out QR Card for Connecting Phone Controller -->
+      <div
+        id="qrPanel"
+        class="hidden mt-4 p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left max-w-md w-full"
+      >
+        <div id="qrSvgContainer" class="shrink-0 p-2 rounded-xl bg-slate-950 border border-slate-800"></div>
+        <div class="flex flex-col gap-1 min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wider text-sky-400">Phone Controller URL</p>
+          <p id="qrUrlText" class="text-xs font-mono text-slate-200 break-all"></p>
+          <p id="qrWsText" class="text-[11px] font-mono text-slate-400 break-all"></p>
+        </div>
       </div>
     </section>
 
@@ -114,25 +143,21 @@
          ==================================================================== -->
     <section id="controllerView" aria-labelledby="controllerHeading" class="hidden w-full">
       <div class="uiverse-card-wrapper w-full">
-        <div class="uiverse-card-inner p-6 sm:p-10 flex flex-col gap-8">
+        <div class="uiverse-card-inner p-6 sm:p-10 flex flex-col gap-7">
 
-          <!-- Controller Header -->
+          <!-- Controller Header & WebSocket Status Badge -->
           <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-800/80">
             <div>
-              <p class="text-xs font-mono uppercase tracking-widest text-sky-400 mb-1">Dual-Screen Remote</p>
+              <p class="text-xs font-mono uppercase tracking-widest text-sky-400 mb-1">Mobile &bull; LAN Remote</p>
               <h2 id="controllerHeading" class="text-xl sm:text-2xl font-bold tracking-tight text-slate-100">
                 Display Controller
               </h2>
             </div>
 
-            <a
-              href="?mode=display"
-              target="_blank"
-              rel="noopener"
-              class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-200 bg-slate-900/80 border border-slate-700/80 hover:border-sky-400/50 hover:text-sky-200 transition-colors"
-            >
-              Open Display Window &nearr;
-            </a>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-mono text-slate-300">
+              <span id="ctrlWsDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="ctrlWsText">Connecting...</span>
+            </div>
           </div>
 
           <!-- Prominent Tactile 3D Neon Buttons: START & STOP -->
@@ -140,7 +165,7 @@
             <button
               id="ctrlStartBtn"
               type="button"
-              class="uiverse-3d-btn uiverse-3d-start py-5 px-8 text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
+              class="uiverse-3d-btn uiverse-3d-start py-5 px-8 min-h-[68px] text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
             >
               <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
@@ -151,7 +176,7 @@
             <button
               id="ctrlStopBtn"
               type="button"
-              class="uiverse-3d-btn uiverse-3d-stop py-5 px-8 text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
+              class="uiverse-3d-btn uiverse-3d-stop py-5 px-8 min-h-[68px] text-lg sm:text-xl flex items-center justify-center gap-3 cursor-pointer"
             >
               <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd" />
@@ -160,26 +185,31 @@
             </button>
           </div>
 
-          <!-- Live Status Indicator -->
+          <!-- Live Step Status Panel -->
           <div
             aria-live="polite"
             class="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 flex flex-col gap-3"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-300">
+              <div class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-200">
                 <span id="ctrlStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
                 <span id="ctrlStatusText">Display Idle (Blank)</span>
               </div>
-              <span id="ctrlWordProgress" class="text-xs font-mono text-slate-400">
-                0 / 10 words
+              <span id="ctrlClientsBadge" class="text-xs font-mono text-slate-400">
+                Displays: 0
               </span>
             </div>
 
             <div class="pt-3 border-t border-slate-800/80 flex items-baseline justify-between gap-4">
-              <span class="text-xs uppercase tracking-wider text-slate-400 font-medium">Current Word</span>
-              <span id="ctrlCurrentWord" class="text-xl sm:text-2xl font-bold font-mono text-sky-400">
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-medium">Active Step</span>
+              <span id="ctrlCurrentWord" class="text-lg sm:text-xl font-bold font-mono text-sky-400 text-right">
                 —
               </span>
+            </div>
+
+            <div class="flex items-center justify-between text-xs font-mono text-slate-400">
+              <span id="ctrlWsUrlLabel" class="truncate">ws://—:8080</span>
+              <span id="ctrlStepProgress">0 / 12</span>
             </div>
           </div>
 

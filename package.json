@@ -1,0 +1,22 @@
+{
+  "name": "isl-vocalizer",
+  "version": "1.0.0",
+  "description": "Dual-screen Indian Sign Language to Speech web application with local WebSocket synchronization.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "isl",
+    "indian-sign-language",
+    "websocket",
+    "speech-synthesis",
+    "assistive-tech"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}
