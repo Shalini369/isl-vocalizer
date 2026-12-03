@@ -1,21 +1,23 @@
 # ISL Vocalizer
 
-Real-time Indian Sign Language (ISL) gesture translation interface with synchronized word-by-word visual text and browser speech synthesis, built by **Team Sign Language to Vocalizer (HITAM)**.
+Dual-screen Indian Sign Language (ISL) gesture translation interface with synchronized word-by-word visual text and browser speech synthesis, built by **Team Sign Language to Vocalizer (HITAM)**.
 
-## Features
+## Dual-Screen Mode
 
-- **Automatic Word-by-Word Display**: Sequentially displays identified sign words inside the **Signs Identified** card with a 2.0-second interval between words.
-- **Voice Synthesis**: Uses the Web Speech API (`window.speechSynthesis`) to vocalize each word as it appears (including letter-by-letter spelling for `HITAM`), with automatic English voice selection and graceful fallback if autoplay audio is blocked by the browser.
-- **Responsive Accessible UI**: Dark glassmorphic design with Tailwind CSS, ARIA live announcements, and `prefers-reduced-motion` support.
+Open the app in two browser windows/tabs on the same device:
+
+1. **Display Screen (`?mode=display`, default)**: Shows the **Signs Identified** glassmorphic display box (completely blank until started). Includes a one-click **Enable Audio** button for browser autoplay policies and speaks each word via `window.speechSynthesis` (reading `HITAM` letter by letter) with a strict 2.0-second gap between words.
+2. **Controller Screen (`?mode=controller`)**: Remote-control dashboard with tactile 3D **START** and **STOP** buttons plus a live status indicator showing the active word playing on the Display screen.
+3. **Real-Time Sync**: Uses the browser `BroadcastChannel` API with a `localStorage` `storage` event fallback for zero-backend synchronization across windows.
 
 ## Project Structure
 
 ```text
 .
-├── index.html          # Main application entry point
-├── isl_vocalizer.html  # Mirror entry point for direct opening
-├── styles.css          # Custom animations and card styling
-├── app.js              # Word-by-word timing and speech synthesis logic
+├── index.html          # Dual-screen application entry point
+├── isl_vocalizer.html  # Mirror entry point
+├── styles.css          # Dark glassmorphic styles & 3D neon buttons
+├── app.js              # Dual-screen sync, timing & Web Speech API engine
 ├── 404.html            # Custom 404 fallback page
 ├── favicon.svg         # Site icon
 ├── site.webmanifest    # Web app manifest
@@ -33,17 +35,14 @@ Serve the directory with any static HTTP server:
 python -m http.server 8080
 ```
 
-Then open [http://localhost:8080](http://localhost:8080) in your browser.
+- Display: [http://localhost:8080/?mode=display](http://localhost:8080/?mode=display)
+- Controller: [http://localhost:8080/?mode=controller](http://localhost:8080/?mode=controller)
 
 ## Deployment
 
 ### GitHub
 
 ```bash
-git init
-git add .
-git commit -m "Initial commit: ISL Vocalizer website"
-git branch -M main
 git remote add origin https://github.com/<your-username>/<your-repo>.git
 git push -u origin main
 ```
