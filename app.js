@@ -15,6 +15,7 @@
   const STORAGE_STATE_KEY = "isl-vocalizer-last-state";
 
   // DOM References — Mode Switcher & Views
+  const modeSwitcherNav = document.getElementById("modeSwitcherNav");
   const displayView = document.getElementById("displayView");
   const controllerView = document.getElementById("controllerView");
   const switchDisplayBtn = document.getElementById("switchDisplayBtn");
@@ -141,6 +142,9 @@
 
     const isDisplay = currentMode === "display";
 
+    if (modeSwitcherNav) {
+      modeSwitcherNav.classList.toggle("hidden", isDisplay);
+    }
     displayView.classList.toggle("hidden", !isDisplay);
     displayView.classList.toggle("flex", isDisplay);
     controllerView.classList.toggle("hidden", isDisplay);

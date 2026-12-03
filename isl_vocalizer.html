@@ -35,8 +35,8 @@
 </head>
 <body class="flex flex-col items-center justify-between p-4 sm:p-8 selection:bg-sky-500/30 selection:text-sky-200">
 
-  <!-- Corner Mode Switcher -->
-  <nav aria-label="Screen Mode" class="w-full max-w-5xl flex items-center justify-end gap-2">
+  <!-- Corner Mode Switcher (Hidden on Display screen) -->
+  <nav id="modeSwitcherNav" aria-label="Screen Mode" class="hidden w-full max-w-5xl flex items-center justify-end gap-2">
     <div class="mode-pill inline-flex items-center gap-1 p-1 rounded-full">
       <a
         id="switchDisplayBtn"
@@ -106,15 +106,6 @@
           </svg>
           <span id="enableAudioText">Enable Audio</span>
         </button>
-
-        <a
-          href="?mode=controller"
-          target="_blank"
-          rel="noopener"
-          class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-slate-300 bg-slate-900/70 border border-slate-700/70 hover:border-sky-400/50 hover:text-sky-200 transition-colors"
-        >
-          Open Controller Window &nearr;
-        </a>
       </div>
     </section>
 
