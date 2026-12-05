@@ -8,18 +8,13 @@
 
   // Exact sequence, phrase grouping, and inter-item gap timings
   const SEQUENCE = [
-    { display: "Hi,", speak: "Hi", gapAfterMs: 2000, kind: "word" },
-    { display: "We are team", speak: "We are team", gapAfterMs: 2000, kind: "phrase" },
-    { display: "Sign", speak: "Sign", gapAfterMs: 2000, kind: "word" },
-    { display: "Language", speak: "Language", gapAfterMs: 2000, kind: "word" },
-    { display: "to", speak: "to", gapAfterMs: 2000, kind: "word" },
-    { display: "Vocalizer", speak: "Vocalizer", gapAfterMs: 2000, kind: "word" },
-    { display: "from", speak: "from", gapAfterMs: 2000, kind: "word" },
-    { display: "H", speak: "H", gapAfterMs: 1000, kind: "letter" },
-    { display: "I", speak: "I", gapAfterMs: 1000, kind: "letter" },
-    { display: "T", speak: "T", gapAfterMs: 1000, kind: "letter" },
-    { display: "A", speak: "A", gapAfterMs: 1000, kind: "letter" },
-    { display: "M", speak: "M", gapAfterMs: 0, kind: "letter" },
+    { display: "Hello", speak: "Hello", gapAfterMs: 1250, kind: "word" },
+    { display: "how", speak: "how", gapAfterMs: 1250, kind: "word" },
+    { display: "are you", speak: "are you", gapAfterMs: 1250, kind: "phrase" },
+    { display: "I am happy", speak: "I am happy", gapAfterMs: 1250, kind: "phrase" },
+    { display: "today", speak: "today", gapAfterMs: 1250, kind: "word" },
+    { display: "thank you", speak: "thank you", gapAfterMs: 1250, kind: "phrase" },
+    { display: "for helping", speak: "for helping", gapAfterMs: 0, kind: "phrase" },
   ];
 
   const CHANNEL_NAME = "isl-vocalizer-sync";
@@ -636,7 +631,7 @@
       mainCardWrapper.classList.remove("speaking-active");
 
       if (item.gapAfterMs > 0) {
-        const gapSec = (item.gapAfterMs / 1000).toFixed(0);
+        const gapSec = Number((item.gapAfterMs / 1000).toFixed(2));
         publishStatus(
           "waiting",
           `Pause ${gapSec}s after "${item.display}"`,

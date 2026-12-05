@@ -144,7 +144,7 @@ let lastDisplayState = {
   label: "Display Idle (Blank)",
   currentItem: "—",
   index: 0,
-  total: 12,
+  total: 7,
 };
 
 function getClientCounts() {
@@ -220,7 +220,7 @@ wss.on("connection", (ws) => {
         label: "Display Idle (Blank)",
         currentItem: "—",
         index: 0,
-        total: 12,
+        total: 7,
       };
       broadcast(
         { type: "STOP", msgId: msg.msgId, timestamp: Date.now() },
@@ -235,7 +235,7 @@ wss.on("connection", (ws) => {
         label: msg.label || "Display Idle (Blank)",
         currentItem: msg.currentItem || "—",
         index: Number(msg.index) || 0,
-        total: Number(msg.total) || 12,
+        total: Number(msg.total) || 7,
       };
       broadcast(lastDisplayState, (client) => client.role === "controller");
     } else if (msg.type === "PING") {
